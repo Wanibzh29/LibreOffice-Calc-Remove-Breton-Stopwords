@@ -1,0 +1,133 @@
+Function BRE_Remove_Stopwords(cellText As String) As String
+    Dim stopwords(), words(), cleanWords()
+    Dim dict As Object
+    Dim i As Integer, w As String
+    Dim c As Integer : c = 0
+
+    '--- Stopwords bretons (issus de stopwords-iso)
+    stopwords = Array( _
+	"a","abaoe","adalek","al","all","am","an","ar","arall",  _
+	"bihanoc’h","betek","bezañ","biskoazh", "brasoc’h", _
+	"da","daou","dezhañ","dezho","dezhi","diwar","dindan","dre","dreist", _
+	"e","e-barzh","e-pad","e-maez","eñ","eñv","eus","evit", _
+	"ganti","gant","ganto","goude","gour", _
+	"ha","hag","he","hen","hini","hiziv","ho","hoc’h","holl", _
+	"i","int", _
+	"kaer","kalz","ken","ket","kement","kenañ","keñver","kinnig", _
+	"la","lez","leizh", _
+	"ma","maez","me","med","met","moarvat","m’eus","m’eo","m’en", _
+	"na","ne","n'en","n'ez","n'o","n'ho","n’eo","n’on","n’ouzon", _
+	"o","ober","oc’h","ouzhpenn","oc'hpenn","ouzh", _
+	"pa","pe","pezh","piv","poent", _
+	"ra","re","reizh","ret", _
+	"setu","se","seurt","soñj","soñjal", _
+	"'ta","te","teñval","tro","troc’h", _
+	"ul","un","unan","ur","urzh", _
+	"va","vank","vanket","vo", _
+	"war", "warc’hoazh","war-eeun","war-lerc’h", _
+	"ya", _
+	"zo","zoken" _
+)
+
+
+'--- Nettoyage avancé de ponctuation
+cellText = LCase(cellText)
+
+' Ponctuation classique
+cellText = Replace(cellText, ",", " ")
+cellText = Replace(cellText, ".", " ")
+cellText = Replace(cellText, ";", " ")
+cellText = Replace(cellText, ":", " ")
+cellText = Replace(cellText, "!", " ")
+cellText = Replace(cellText, "?", " ")
+
+' Guillemets et variantes
+cellText = Replace(cellText, Chr(34), " ") ' "
+cellText = Replace(cellText, "“", " ")
+cellText = Replace(cellText, "”", " ")
+cellText = Replace(cellText, "«", " ")
+cellText = Replace(cellText, "»", " ")
+
+' Apostrophes
+cellText = Replace(cellText, "’", "'")
+
+' Tirets courts/longs
+cellText = Replace(cellText, "-", " ")
+cellText = Replace(cellText, "–", " ")
+cellText = Replace(cellText, "—", " ")
+
+' Parenthèses
+cellText = Replace(cellText, "(", " ")
+cellText = Replace(cellText, ")", " ")
+
+' Effacer espaces multiples
+Do While InStr(cellText, "  ") > 0
+    cellText = Replace(cellText, "  ", " ")
+Loop
+
+    words = Split(cellText, " ")
+    ReDim cleanWords(UBound(words))
+
+    '--- Dictionnaire pour éviter doublons
+    dict = CreateUnoService("com.sun.star.container.EmbeddedObjectSupplier")
+    Set dict = CreateUNOService("com.sun.star.container.NameContainer")
+
+    '--- Filtrer
+    For i = LBound(words) To UBound(words)
+        w = Trim(words(i))
+        If Len(w) > 1 Then
+            If Not IsInArray(w, stopwords) Then
+                On Error Resume Next
+                dict.insertByName(w, "")
+                If Err = 0 Then
+                    cleanWords(c) = w
+                    c = c + 1
+                End If
+                On Error GoTo 0
+            End If
+        End If
+    Next i
+
+    '--- Réduire tableau
+    If c = 0 Then
+        BRE_Remove_Stopwords = ""
+        Exit Function
+    End If
+    
+    ReDim Preserve cleanWords(c - 1)
+
+    '--- Tri alphabétique
+    Call QuickSort(cleanWords, LBound(cleanWords), UBound(cleanWords))
+
+    '--- Retour mots séparés par virgules
+    BRE_Remove_Stopwords = Join(cleanWords, ", ")
+End Function
+
+'--- Outil : test dans tableau
+Function IsInArray(str As String, arr) As Boolean
+    Dim i
+    For i = LBound(arr) To UBound(arr)
+        If arr(i) = str Then
+            IsInArray = True
+            Exit Function
+        End If
+    Next i
+    IsInArray = False
+End Function
+
+'--- Tri rapide
+Sub QuickSort(arr, first, last)
+    Dim i As Integer, j As Integer
+    Dim pivot, temp
+    i = first : j = last : pivot = arr((first + last) \ 2)
+    While (i <= j)
+        While (arr(i) < pivot) : i = i + 1 : Wend
+        While (arr(j) > pivot) : j = j - 1 : Wend
+        If (i <= j) Then
+            temp = arr(i) : arr(i) = arr(j) : arr(j) = temp
+            i = i + 1 : j = j - 1
+        End If
+    Wend
+    If (first < j) Then QuickSort arr, first, j
+    If (i < last) Then QuickSort arr, i, last
+End Sub
